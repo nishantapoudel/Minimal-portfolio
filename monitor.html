@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nishanta's Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:        #f0f2f5;
+      --surface:   #ffffff;
+      --surface2:  #f8f9fb;
+      --border:    rgba(0,0,0,0.07);
+      --text:      #1a1d23;
+      --muted:     #6b7280;
+      --accent:    #2563eb;
+      --accent2:   #059669;
+      --shadow:    0 2px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
+      --radius:    20px;
+      --mono:      "DM Mono", monospace;
+      --sans:      "DM Sans", sans-serif;
+    }
+    [data-theme="dark"] {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --surface2: #1c2330;
+      --border:   rgba(255,255,255,0.07);
+      --text:     #e6edf3;
+      --muted:    #7d8590;
+      --accent:   #58a6ff;
+      --accent2:  #3fb950;
+      --shadow:   0 2px 12px rgba(0,0,0,0.4), 0 1px 3px rgba(0,0,0,0.3);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 20px 48px;
+      transition: background 0.35s, color 0.35s;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .hdr { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; gap: 16px; }
+    .hdr-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.5px; }
+    .hdr-sub { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 100px; font-size: 0.8rem;
+      font-weight: 600; margin-top: 10px; border: 1px solid transparent;
+      transition: all 0.4s ease;
+    }
+    .theme-btn {
+      flex-shrink: 0;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); padding: 9px 16px; border-radius: 12px;
+      cursor: pointer; font-family: var(--sans); font-size: 0.85rem;
+      font-weight: 600; transition: all 0.25s;
+      box-shadow: var(--shadow);
+    }
+    .theme-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+
+    /* ── Metric cards ── */
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 28px 24px;
+      box-shadow: var(--shadow); transition: all 0.35s;
+    }
+    .card-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 1.5px; color: var(--muted); margin-bottom: 12px; }
+    .card-val {
+      font-family: var(--mono); font-size: 3.2rem; font-weight: 500;
+      line-height: 1; color: var(--accent); display: flex; align-items: flex-end; gap: 6px;
+    }
+    .card-val.green { color: var(--accent2); }
+    .card-unit { font-size: 1.1rem; color: var(--muted); margin-bottom: 6px; font-weight: 400; }
+
+    /* ── Chart card ── */
+    .chart-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px;
+      box-shadow: var(--shadow); height: 360px;
+      transition: all 0.35s;
+    }
+    .chart-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .chart-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.5px; color: var(--muted); }
+    .chart-range { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+
+    /* ── Footer ── */
+    .footer { margin-top: 20px; font-family: var(--mono); font-size: 0.75rem;
+      color: var(--muted); text-align: center; min-height: 20px; }
+    .err { color: #ef4444; }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .card-val { font-size: 2.4rem; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div>
+      <div class="hdr-title">Nishanta's Room</div>
+      <div class="hdr-sub" id="ntpStatus">Connecting…</div>
+      <div class="badge" id="badge">Analyzing…</div>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()">🌓 Theme</button>
+  </div>
+
+  <!-- Metric cards -->
+  <div class="grid">
+    <div class="card">
+      <div class="card-label">Temperature</div>
+      <div class="card-val" id="tempVal">
+        <span id="temp">--</span><span class="card-unit">&nbsp;°C</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Humidity</div>
+      <div class="card-val green" id="humVal">
+        <span id="hum">--</span><span class="card-unit">&nbsp;%</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Feels Like</div>
+      <div class="card-val" id="feelsVal">
+        <span id="feels">--</span><span class="card-unit">&nbsp;°C</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-card">
+    <div class="chart-hdr">
+      <span class="chart-title">7-Day History</span>
+      <span class="chart-range" id="chartRange">—</span>
+    </div>
+    <canvas id="trendChart" style="height:270px;width:100%"></canvas>
+  </div>
+
+  <div class="footer" id="statusLine">Loading…</div>
+</div>
+
+<script>
+// ── Firebase Realtime Database (public read, no key needed) ───
+const FIREBASE_BASE = 'https://room-monitor-bd360-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+// ── Theme ─────────────────────────────────────────────────────
+const root = document.documentElement;
+const saved = localStorage.getItem('theme') ||
+  (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+root.setAttribute('data-theme', saved);
+
+function toggleTheme() {
+  const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  applyChartTheme();
+}
+
+// ── Badge ─────────────────────────────────────────────────────
+function updateBadge(t, h) {
+  const el = document.getElementById('badge');
+  const dark = root.getAttribute('data-theme') === 'dark';
+  const configs = {
+    warm:    { text:'Quite Warm 🔥',       l:'#fee2e2', lc:'#b91c1c', d:'#7f1d1d', dc:'#fca5a5' },
+    chilly:  { text:'A Bit Chilly ❄️',     l:'#e0f2fe', lc:'#0369a1', d:'#0c4a6e', dc:'#7dd3fc' },
+    humid:   { text:'A Bit Humid 💧',      l:'#cffafe', lc:'#0f766e', d:'#134e4a', dc:'#5eead4' },
+    dry:     { text:'A Bit Dry 🌵',        l:'#ffedd5', lc:'#c2410c', d:'#7c2d12', dc:'#fdba74' },
+    perfect: { text:'Perfect Comfort 🌿',  l:'#dcfce7', lc:'#15803d', d:'#14532d', dc:'#86efac' },
+    comfy:   { text:'Comfortable',         l:'#f0fdf4', lc:'#166534', d:'#064e3b', dc:'#34d399' },
+  };
+  let key = 'comfy';
+  if      (t > 28)                              key = 'warm';
+  else if (t < 18)                              key = 'chilly';
+  else if (h > 65)                              key = 'humid';
+  else if (h < 30)                              key = 'dry';
+  else if (t >= 20 && t <= 25 && h >= 40 && h <= 60) key = 'perfect';
+  const c = configs[key];
+  el.textContent = c.text;
+  el.style.backgroundColor = dark ? c.d  : c.l;
+  el.style.color            = dark ? c.dc : c.lc;
+  el.style.borderColor      = (dark ? c.dc : c.lc) + '40';
+}
+
+// ── Timestamp Formatter ───────────────────────────────────────
+const DAYS  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function fmtEpoch(epoch) {
+  if (!epoch || epoch < 1000000) return null;
+  const d = new Date(epoch * 1000);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}  ${hh}:${mm}`;
+}
+
+// ── Chart ─────────────────────────────────────────────────────
+let chart;
+let chartEpochs = []; // raw epoch seconds, aligned 1:1 with chart.data.labels
+
+function isDark() { return root.getAttribute('data-theme') === 'dark'; }
+function gridColor()  { return isDark() ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'; }
+function labelColor() { return isDark() ? '#7d8590' : '#6b7280'; }
+
+function initChart() {
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: 'Temp (°C)',
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59,130,246,0.08)',
+          borderWidth: 2, pointRadius: 0, fill: true, tension: 0.4, data: []
+        },
+        {
+          label: 'Humidity (%)',
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16,185,129,0.08)',
+          borderWidth: 2, pointRadius: 0, fill: true, tension: 0.4, data: []
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { color: labelColor(), font: { family: "'DM Mono'", size: 11 }, boxWidth: 14, padding: 16 }
+        },
+        tooltip: {
+          backgroundColor: isDark() ? '#1c2330' : '#fff',
+          titleColor: labelColor(),
+          bodyColor: isDark() ? '#e6edf3' : '#1a1d23',
+          borderColor: isDark() ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+          borderWidth: 1,
+          titleFont: { family: "'DM Mono'", size: 11 },
+          bodyFont:  { family: "'DM Mono'", size: 12 },
+          padding: 12,
+          callbacks: {
+            title: items => items[0]?.label || '',
+            label: item => item.datasetIndex === 0
+              ? `  Temp    ${item.raw.toFixed(1)} °C`
+              : `  Humidity ${item.raw.toFixed(1)} %`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: {
+            color: labelColor(),
+            font: { family: "'DM Mono'", size: 10 },
+            maxRotation: 0,
+            autoSkip: false,
+            callback: function(value, index) {
+              const epoch = chartEpochs[index];
+              if (!epoch || epoch < 1000000) return '';
+
+              const d = new Date(epoch * 1000);
+              for (let j = index - 1; j >= 0; j--) {
+                const prev = chartEpochs[j];
+                if (prev && prev >= 1000000) {
+                  const p = new Date(prev * 1000);
+                  const samedDay = p.getFullYear() === d.getFullYear()
+                    && p.getMonth()    === d.getMonth()
+                    && p.getDate()     === d.getDate();
+                  if (samedDay) return ''; // not the first reading of this day
+                  break;
+                }
+              }
+              return DAYS[d.getDay()];
+            }
+          }
+        },
+        y: {
+          grid: { color: gridColor() },
+          ticks: { color: labelColor(), font: { family: "'DM Mono'", size: 10 } }
+        }
+      }
+    }
+  });
+}
+
+function applyChartTheme() {
+  if (!chart) return;
+  chart.options.plugins.legend.labels.color = labelColor();
+  chart.options.scales.x.ticks.color = labelColor();
+  chart.options.scales.y.ticks.color = labelColor();
+  chart.options.scales.y.grid.color  = gridColor();
+  chart.options.plugins.tooltip.backgroundColor = isDark() ? '#1c2330' : '#fff';
+  chart.options.plugins.tooltip.titleColor = labelColor();
+  chart.options.plugins.tooltip.bodyColor  = isDark() ? '#e6edf3' : '#1a1d23';
+  chart.options.plugins.tooltip.borderColor = isDark() ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+  chart.update();
+}
+
+// ── Live Fetch ────────────────────────────────────────────────
+async function fetchLive() {
+  try {
+    const res  = await fetch(`${FIREBASE_BASE}/current.json`);
+    const data = await res.json();
+    if (data && data.temperature > 0) {
+      document.getElementById('temp').textContent  = data.temperature.toFixed(1);
+      document.getElementById('hum').textContent   = data.humidity.toFixed(1);
+      document.getElementById('feels').textContent = data.feels_like.toFixed(1);
+      updateBadge(data.temperature, data.humidity);
+
+      const ntpEl = document.getElementById('ntpStatus');
+      ntpEl.textContent = data.ntp_synced
+        ? `Last update ${new Date().toLocaleTimeString('en-GB')}`
+        : 'Device NTP not yet synced — timestamps pending';
+
+      document.getElementById('statusLine').textContent =
+        `Live · cloud mirror · ${new Date().toLocaleTimeString('en-GB')}`;
+    }
+  } catch(e) {
+    document.getElementById('statusLine').innerHTML =
+      '<span class="err">Connection lost — retrying…</span>';
+  }
+}
+
+// ── History Fetch ─────────────────────────────────────────────
+// Firebase stores history as { "<epoch>": {temp, hum}, ... }; sort the
+// keys into arrays so the rest of the chart code is unchanged from the
+// device's local dashboard.
+async function fetchHistory() {
+  try {
+    const res = await fetch(`${FIREBASE_BASE}/history.json?orderBy="$key"&limitToLast=168`);
+    const obj = await res.json();
+    if (!obj) return;
+
+    const epochs = Object.keys(obj).map(Number).sort((a, b) => a - b);
+    const data = {
+      time: epochs,
+      temp: epochs.map(e => obj[e].temp),
+      hum:  epochs.map(e => obj[e].hum),
+    };
+
+    const labels = data.time.map(epoch => fmtEpoch(epoch) || '');
+
+    chartEpochs                 = data.time;
+    chart.data.labels           = labels;
+    chart.data.datasets[0].data = data.temp;
+    chart.data.datasets[1].data = data.hum;
+    chart.update('none');
+
+    if (data.time.length >= 2) {
+      const oldest = fmtEpoch(Math.min(...data.time));
+      const newest = fmtEpoch(Math.max(...data.time));
+      document.getElementById('chartRange').textContent = `${oldest} → ${newest}`;
+    } else if (data.time.length === 1) {
+      document.getElementById('chartRange').textContent = '1 reading';
+    }
+  } catch(e) { console.error('History fetch failed:', e); }
+}
+
+// ── Boot ──────────────────────────────────────────────────────
+initChart();
+fetchLive();
+fetchHistory();
+setInterval(fetchLive,    15000);
+setInterval(fetchHistory, 60000);
+</script>
+</body>
+</html>
