@@ -79,7 +79,7 @@ async function fetchLive() {
       document.getElementById('temp').textContent = data.temperature.toFixed(1);
       document.getElementById('hum').textContent  = data.humidity.toFixed(1);
       document.getElementById('stamp').textContent =
-        `Last update ${new Date().toLocaleTimeString('en-GB')}`;
+        `Live Data : ${new Date().toLocaleTimeString('en-GB')}`;
       readings.classList.remove('stale');
     }
   } catch(e) {
