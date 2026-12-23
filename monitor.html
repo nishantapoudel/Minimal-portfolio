@@ -84,33 +84,109 @@
 // ── Firebase Realtime Database (public read, no key needed) ───
 const FIREBASE_BASE = 'https://room-monitor-bd360-default-rtdb.asia-southeast1.firebasedatabase.app';
 
+// ── Trusted clock ─────────────────────────────────────────────
+// Don't trust the viewing device's own system clock — it can be wrong or
+// drifted. Anchor to a real time API instead, then tick locally off that
+// anchor so we're not hammering the API every second, and periodically
+// resync to correct for any drift.
+const TIME_API   = 'https://timeapi.io/api/time/current/zone?timeZone=UTC';
+const RESYNC_MS  = 5 * 60 * 1000;
+let clockOffsetMs = 0; // trustedNow() = Date.now() + clockOffsetMs
+
+function trustedNow() {
+  return Date.now() + clockOffsetMs;
+}
+
+async function syncClock() {
+  try {
+    const res  = await fetch(TIME_API);
+    const data = await res.json();
+    const trueMs = new Date(data.dateTime + 'Z').getTime();
+    clockOffsetMs = trueMs - Date.now();
+  } catch (e) {
+    // Keep using whatever offset (or lack of one) we had before —
+    // a flaky time API shouldn't freeze the whole page.
+  }
+}
+
+// The ESP32 pushes an NTP-synced "timestamp" with every reading, so
+// freshness is judged against that real device clock (compared against
+// our own trusted clock, not the viewer's local one) rather than guessing
+// from whether the value changed. Threshold allows one missed 30s push
+// plus network jitter.
+const STALE_THRESHOLD_MS = 75000;
+
+function loadLastSeen() {
+  const stored = localStorage.getItem('lastSeenMs');
+  return stored ? Number(stored) : null;
+}
+function saveLastSeen(ms) {
+  localStorage.setItem('lastSeenMs', String(ms));
+}
+let lastSeenMs = loadLastSeen();
+
+function fmtLastSeen(ms) {
+  const d = new Date(ms);
+  const sameDay = d.toDateString() === new Date(trustedNow()).toDateString();
+  const time = d.toLocaleTimeString('en-GB', { hour12: true });
+  return sameDay ? time : `${d.toLocaleDateString('en-GB')} ${time}`;
+}
+
+function setLive(ms) {
+  lastSeenMs = ms;
+  saveLastSeen(ms);
+  document.getElementById('readings').classList.remove('stale');
+  document.getElementById('stamp').classList.add('on');
+  document.getElementById('stampText').textContent = 'Live';
+}
+
+function setOffline() {
+  document.getElementById('readings').classList.add('stale');
+  document.getElementById('stamp').classList.remove('on');
+  document.getElementById('stampText').textContent =
+    lastSeenMs ? `Offline · last seen ${fmtLastSeen(lastSeenMs)}` : 'Offline';
+}
+
 // ── Live Fetch ────────────────────────────────────────────────
 // Readings dim while there's no fresh data, so a stale number never looks live.
 async function fetchLive() {
-  const readings = document.getElementById('readings');
   try {
     const res  = await fetch(`${FIREBASE_BASE}/current.json`);
     const data = await res.json();
+
     if (data && data.temperature > 0) {
       document.getElementById('temp').textContent = data.temperature.toFixed(1);
       document.getElementById('hum').textContent  = data.humidity.toFixed(1);
-      document.getElementById('stampText').textContent = 'Live';
-      document.getElementById('stamp').classList.add('on');
-      readings.classList.remove('stale');
+
+      if (data.timestamp && data.timestamp > 1000000) {
+        const deviceMs = data.timestamp * 1000;
+        if (trustedNow() - deviceMs < STALE_THRESHOLD_MS) {
+          setLive(deviceMs);
+          return;
+        }
+      } else {
+        // No valid device timestamp yet (NTP not synced on the ESP32 side) —
+        // trust the read rather than block on it.
+        setLive(trustedNow());
+        return;
+      }
     }
   } catch(e) {
-    readings.classList.add('stale');
-    document.getElementById('stamp').classList.remove('on');
+    // fall through to staleness check below
   }
+
+  if (!lastSeenMs || trustedNow() - lastSeenMs > STALE_THRESHOLD_MS) setOffline();
 }
 
 // ── Real-time clock ─────────────────────────────────────────────
 function tickClock() {
   document.getElementById('clock').textContent =
-    new Date().toLocaleTimeString('en-GB', { hour12: true });
+    new Date(trustedNow()).toLocaleTimeString('en-GB', { hour12: true });
 }
 
 // ── Boot ──────────────────────────────────────────────────────
+syncClock();
+setInterval(syncClock, RESYNC_MS);
 tickClock();
 setInterval(tickClock, 1000);
 fetchLive();
